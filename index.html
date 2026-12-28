@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -8,31 +9,66 @@
 body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:15px;color:#222}
 header{background:#087f5b;color:white;padding:18px;text-align:center;border-radius:10px}
 .card{background:white;padding:15px;margin:15px 0;border-radius:10px;box-shadow:0 2px 8px #ddd}
-input,button{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;font-size:16px}
-button{background:#087f5b;color:white;border:0;border-radius:6px}
+input,select,button{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;font-size:16px}
+button{background:#087f5b;color:white;border:0;border-radius:6px;cursor:pointer}
 table{width:100%;border-collapse:collapse}
 td,th{padding:8px;border:1px solid #ddd;text-align:center}
+.table-wrap{overflow-x:auto}
 </style>
 </head>
 <body>
+
 <header>
 <h2>আল ফালাহ ফার্মেসি</h2>
 <p>সহজ ফার্মেসি হিসাব সফটওয়্যার</p>
+<p>اللَّهُمَّ بَارِكْ لِي فِي رِزْقِي</p>
 </header>
 
 <div class="card">
 <h3>ওষুধ যোগ করুন</h3>
+
+<select id="company">
+<option value="">কোম্পানি নির্বাচন করুন</option>
+<option>Square</option>
+<option>Incepta</option>
+<option>Beximco</option>
+<option>Renata</option>
+<option>Opsonin</option>
+<option>Healthcare</option>
+<option>Eskayef</option>
+<option>ACME</option>
+</select>
+
 <input id="name" placeholder="ওষুধের নাম">
-<input id="buy" type="number" placeholder="ক্রয়মূল্য">
-<input id="sell" type="number" placeholder="বিক্রয়মূল্য">
-<input id="qty" type="number" placeholder="পরিমাণ">
+<input id="buy" type="number" min="0" placeholder="ক্রয়মূল্য">
+<input id="sell" type="number" min="0" placeholder="বিক্রয়মূল্য">
+<input id="qty" type="number" min="1" placeholder="পরিমাণ">
+
 <button onclick="addMedicine()">ওষুধ সংরক্ষণ করুন</button>
 </div>
 
 <div class="card">
+<h3>ওষুধ খুঁজুন</h3>
+<select id="companyFilter" onchange="show()">
+<option value="">সব কোম্পানি</option>
+<option>Square</option>
+<option>Incepta</option>
+<option>Beximco</option>
+<option>Renata</option>
+<option>Opsonin</option>
+<option>Healthcare</option>
+<option>Eskayef</option>
+<option>ACME</option>
+</select>
+<input id="search" placeholder="ওষুধের নাম লিখে খুঁজুন" oninput="show()">
+</div>
+
+<div class="card">
 <h3>ওষুধ বিক্রি</h3>
-<input id="saleName" placeholder="ওষুধের নাম">
-<input id="saleQty" type="number" placeholder="বিক্রির পরিমাণ">
+<select id="saleName">
+<option value="">ওষুধ নির্বাচন করুন</option>
+</select>
+<input id="saleQty" type="number" min="1" placeholder="বিক্রির পরিমাণ">
 <button onclick="sellMedicine()">বিক্রি করুন</button>
 <p id="message"></p>
 </div>
@@ -45,89 +81,143 @@ td,th{padding:8px;border:1px solid #ddd;text-align:center}
 
 <div class="card">
 <h3>ওষুধের স্টক</h3>
-<div id="list"></div>
+<div class="table-wrap" id="list"></div>
 </div>
 
 <script>
-let medicines = JSON.parse(localStorage.getItem("medicines") || "[]");
-let sales = JSON.parse(localStorage.getItem("sales") || "[]");
+let medicines=JSON.parse(localStorage.getItem("medicines")||"[]");
+let sales=JSON.parse(localStorage.getItem("sales")||"[]");
 
 function save(){
  localStorage.setItem("medicines",JSON.stringify(medicines));
  localStorage.setItem("sales",JSON.stringify(sales));
 }
 
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
 function addMedicine(){
  let name=document.getElementById("name").value.trim();
+ let company=document.getElementById("company").value;
  let buy=Number(document.getElementById("buy").value);
  let sell=Number(document.getElementById("sell").value);
  let qty=Number(document.getElementById("qty").value);
 
- if(!name || buy<=0 || sell<=0 || qty<=0){
+ if(!name||!company||buy<=0||sell<=0||qty<=0){
   alert("সব তথ্য সঠিকভাবে পূরণ করুন");
   return;
  }
 
- let old=medicines.find(m=>m.name.toLowerCase()===name.toLowerCase());
+ let old=medicines.find(m=>
+  m.name.toLowerCase()===name.toLowerCase() &&
+  (m.company||"আগের তথ্য")===company
+ );
+
  if(old){
-  old.qty+=qty;
+  old.qty=Number(old.qty)+qty;
   old.buy=buy;
   old.sell=sell;
  }else{
-  medicines.push({name,buy,sell,qty});
+  medicines.push({name,company,buy,sell,qty});
  }
 
  save();
  show();
- document.getElementById("name").value="";
- document.getElementById("buy").value="";
- document.getElementById("sell").value="";
- document.getElementById("qty").value="";
+
+ ["name","buy","sell","qty"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
+ document.getElementById("company").value="";
+
  alert("ওষুধ সংরক্ষণ হয়েছে");
 }
 
 function sellMedicine(){
- let name=document.getElementById("saleName").value.trim();
+ let index=document.getElementById("saleName").value;
  let qty=Number(document.getElementById("saleQty").value);
- let m=medicines.find(x=>x.name.toLowerCase()===name.toLowerCase());
+ let m=medicines[Number(index)];
 
- if(!m || qty<=0){
-  alert("ওষুধের নাম ও পরিমাণ সঠিক দিন");
+ if(index===""||!m||qty<=0){
+  alert("ওষুধ ও সঠিক পরিমাণ নির্বাচন করুন");
   return;
  }
- if(m.qty<qty){
+
+ if(Number(m.qty)<qty){
   alert("স্টকে পর্যাপ্ত ওষুধ নেই");
   return;
  }
 
- m.qty-=qty;
+ m.qty=Number(m.qty)-qty;
+
+ let d=new Date();
+ let today=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+
  sales.push({
-  date:new Date().toLocaleDateString("en-CA"),
-  amount:m.sell*qty,
-  profit:(m.sell-m.buy)*qty
+  date:today,
+  amount:Number(m.sell)*qty,
+  profit:(Number(m.sell)-Number(m.buy))*qty
  });
+
  save();
  show();
- document.getElementById("message").innerText="বিক্রি সফল হয়েছে";
- document.getElementById("saleName").value="";
+
  document.getElementById("saleQty").value="";
+ document.getElementById("message").innerText="বিক্রি সফল হয়েছে";
 }
 
 function show(){
- let html="<table><tr><th>ওষুধ</th><th>ক্রয়</th><th>বিক্রয়</th><th>স্টক</th></tr>";
- medicines.forEach(m=>{
-  html+=`<tr><td>${m.name}</td><td>${m.buy}</td><td>${m.sell}</td><td>${m.qty}</td></tr>`;
+ let filter=document.getElementById("companyFilter").value;
+ let search=document.getElementById("search").value.toLowerCase();
+
+ let html="<table><tr><th>ওষুধ</th><th>কোম্পানি</th><th>ক্রয়</th><th>বিক্রয়</th><th>স্টক</th></tr>";
+
+ medicines.forEach((m,i)=>{
+  let company=m.company||"আগের তথ্য";
+
+  if((!filter||company===filter)&&
+     (!search||m.name.toLowerCase().includes(search))){
+
+   html+=`<tr>
+   <td>${safe(m.name)}</td>
+   <td>${safe(company)}</td>
+   <td>${m.buy}</td>
+   <td>${m.sell}</td>
+   <td>${m.qty}</td>
+   </tr>`;
+  }
  });
+
  html+="</table>";
  document.getElementById("list").innerHTML=html;
 
- let today=new Date().toLocaleDateString("en-CA");
+ let options='<option value="">ওষুধ নির্বাচন করুন</option>';
+
+ medicines.forEach((m,i)=>{
+  options+=`<option value="${i}">
+  ${safe(m.name)} - ${safe(m.company||"আগের তথ্য")} - স্টক: ${m.qty}
+  </option>`;
+ });
+
+ document.getElementById("saleName").innerHTML=options;
+
+ let d=new Date();
+ let today=d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
  let todays=sales.filter(s=>s.date===today);
- document.getElementById("total").innerText=todays.reduce((a,s)=>a+s.amount,0);
- document.getElementById("profit").innerText=todays.reduce((a,s)=>a+s.profit,0);
+
+ document.getElementById("total").innerText=
+ todays.reduce((a,s)=>a+Number(s.amount),0);
+
+ document.getElementById("profit").innerText=
+ todays.reduce((a,s)=>a+Number(s.profit),0);
 }
 
 show();
 </script>
 </body>
+</html>
+
 </html>
