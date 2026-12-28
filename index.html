@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>আল ফালাহ ফার্মেসি</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:15px;color:#222}
+header{background:#087f5b;color:white;padding:18px;text-align:center;border-radius:10px}
+.card{background:white;padding:15px;margin:15px 0;border-radius:10px;box-shadow:0 2px 8px #ddd}
+input,button{width:100%;padding:12px;margin:6px 0;box-sizing:border-box;font-size:16px}
+button{background:#087f5b;color:white;border:0;border-radius:6px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:8px;border:1px solid #ddd;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<h2>আল ফালাহ ফার্মেসি</h2>
+<p>সহজ ফার্মেসি হিসাব সফটওয়্যার</p>
+</header>
+
+<div class="card">
+<h3>ওষুধ যোগ করুন</h3>
+<input id="name" placeholder="ওষুধের নাম">
+<input id="buy" type="number" placeholder="ক্রয়মূল্য">
+<input id="sell" type="number" placeholder="বিক্রয়মূল্য">
+<input id="qty" type="number" placeholder="পরিমাণ">
+<button onclick="addMedicine()">ওষুধ সংরক্ষণ করুন</button>
+</div>
+
+<div class="card">
+<h3>ওষুধ বিক্রি</h3>
+<input id="saleName" placeholder="ওষুধের নাম">
+<input id="saleQty" type="number" placeholder="বিক্রির পরিমাণ">
+<button onclick="sellMedicine()">বিক্রি করুন</button>
+<p id="message"></p>
+</div>
+
+<div class="card">
+<h3>আজকের হিসাব</h3>
+<p>মোট বিক্রি: <b id="total">০</b> টাকা</p>
+<p>মোট লাভ: <b id="profit">০</b> টাকা</p>
+</div>
+
+<div class="card">
+<h3>ওষুধের স্টক</h3>
+<div id="list"></div>
+</div>
+
+<script>
+let medicines = JSON.parse(localStorage.getItem("medicines") || "[]");
+let sales = JSON.parse(localStorage.getItem("sales") || "[]");
+
+function save(){
+ localStorage.setItem("medicines",JSON.stringify(medicines));
+ localStorage.setItem("sales",JSON.stringify(sales));
+}
+
+function addMedicine(){
+ let name=document.getElementById("name").value.trim();
+ let buy=Number(document.getElementById("buy").value);
+ let sell=Number(document.getElementById("sell").value);
+ let qty=Number(document.getElementById("qty").value);
+
+ if(!name || buy<=0 || sell<=0 || qty<=0){
+  alert("সব তথ্য সঠিকভাবে পূরণ করুন");
+  return;
+ }
+
+ let old=medicines.find(m=>m.name.toLowerCase()===name.toLowerCase());
+ if(old){
+  old.qty+=qty;
+  old.buy=buy;
+  old.sell=sell;
+ }else{
+  medicines.push({name,buy,sell,qty});
+ }
+
+ save();
+ show();
+ document.getElementById("name").value="";
+ document.getElementById("buy").value="";
+ document.getElementById("sell").value="";
+ document.getElementById("qty").value="";
+ alert("ওষুধ সংরক্ষণ হয়েছে");
+}
+
+function sellMedicine(){
+ let name=document.getElementById("saleName").value.trim();
+ let qty=Number(document.getElementById("saleQty").value);
+ let m=medicines.find(x=>x.name.toLowerCase()===name.toLowerCase());
+
+ if(!m || qty<=0){
+  alert("ওষুধের নাম ও পরিমাণ সঠিক দিন");
+  return;
+ }
+ if(m.qty<qty){
+  alert("স্টকে পর্যাপ্ত ওষুধ নেই");
+  return;
+ }
+
+ m.qty-=qty;
+ sales.push({
+  date:new Date().toLocaleDateString("en-CA"),
+  amount:m.sell*qty,
+  profit:(m.sell-m.buy)*qty
+ });
+ save();
+ show();
+ document.getElementById("message").innerText="বিক্রি সফল হয়েছে";
+ document.getElementById("saleName").value="";
+ document.getElementById("saleQty").value="";
+}
+
+function show(){
+ let html="<table><tr><th>ওষুধ</th><th>ক্রয়</th><th>বিক্রয়</th><th>স্টক</th></tr>";
+ medicines.forEach(m=>{
+  html+=`<tr><td>${m.name}</td><td>${m.buy}</td><td>${m.sell}</td><td>${m.qty}</td></tr>`;
+ });
+ html+="</table>";
+ document.getElementById("list").innerHTML=html;
+
+ let today=new Date().toLocaleDateString("en-CA");
+ let todays=sales.filter(s=>s.date===today);
+ document.getElementById("total").innerText=todays.reduce((a,s)=>a+s.amount,0);
+ document.getElementById("profit").innerText=todays.reduce((a,s)=>a+s.profit,0);
+}
+
+show();
+</script>
+</body>
+</html>
